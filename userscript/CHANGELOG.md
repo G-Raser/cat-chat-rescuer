@@ -1,5 +1,11 @@
 # CatLog Mobile Changelog
 
+## v0.1.8
+
+### Fixed
+
+- Resolve API paths against the current ChatGPT page origin before fetch, including Firefox Android userscript contexts that reject relative URLs. Reject cross-origin requests.
+
 ## v0.1.7
 
 ### Fixed

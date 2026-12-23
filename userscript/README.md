@@ -1,4 +1,4 @@
-# 尾痕 | CatLog Mobile v0.1.7
+# 尾痕 | CatLog Mobile v0.1.8
 
 这是 **尾痕 | CatLog** 的轻量移动端 userscript，主要用于 Firefox Android + Tampermonkey 场景。
 
@@ -39,7 +39,7 @@
 5. 页面右侧应出现 `尾痕` 小把手。
 6. 点开后先按 `读取当前对话`，读取成功后再导出需要的文件。
 
-脚本 metadata 已设置 GitHub Raw `@updateURL` / `@downloadURL`。v0.1.7 已提升 `@version`，Tampermonkey 可按正常 userscript 更新流程识别后续新版本。
+脚本 metadata 已设置 GitHub Raw `@updateURL` / `@downloadURL`。v0.1.8 已提升 `@version`，Tampermonkey 可按正常 userscript 更新流程识别后续新版本。
 
 ## 浮窗交互
 
@@ -59,7 +59,7 @@ Mobile userscript 是轻量 companion，不替代桌面 Extension。
 版本独立维护：
 
 - Extension：当前公开版 v0.5.6
-- Mobile userscript：当前版本 v0.1.7
+- Mobile userscript：当前版本 v0.1.8
 
 ## 隐私
 
