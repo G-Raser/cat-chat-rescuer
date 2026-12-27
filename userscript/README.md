@@ -1,4 +1,4 @@
-# 尾痕 | CatLog Mobile v0.1.8
+# 尾痕 | CatLog Mobile v0.1.9
 
 这是 **尾痕 | CatLog** 的轻量移动端 userscript，主要用于 Firefox Android + Tampermonkey 场景。
 
@@ -7,7 +7,7 @@
 ## 当前功能
 
 - 读取当前 `/c/...` ChatGPT 对话
-- 导出可读聊天 Markdown
+- 导出可读聊天 Markdown，逐条 AI 回复保留模型型号；无法确认时标为 unknown
 - 导出当前分支思考轨迹 Markdown：有正文的 `thoughts` 计为“思考摘要”，`metadata.reasoning_title` 单独计为“思考标题”
 - 思考摘要与思考标题分区导出并分别计数；保留可用的 `Worked for ...`、model、time 元数据
 - thinking Markdown 记录来源窗口名与 `conversation_id`，供下游思考卡保留来源
@@ -15,6 +15,7 @@
 - 完整 branch tree 可用时识别当前分支之外的隐藏聊天分支
 - 查看分叉位置、消息数和末尾预览，并单独导出选中分支 Markdown
 - 时间戳开关
+- 模型型号开关（默认勾选，独立于时间戳，记住偏好）
 - 自定义 `人类名 / AI名`
   - 输入框默认留空
   - 留空时导出仍使用 `User / Assistant`

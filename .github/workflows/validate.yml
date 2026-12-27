@@ -29,3 +29,9 @@ jobs:
 
       - name: Validate manifest JSON
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8')); console.log('manifest.json is valid')"
+
+      - name: Check chat model export and mobile URL regression
+        run: |
+          node --check userscript/catlog-mobile.user.js
+          node tests/model-export.cjs
+          node userscript/test-url.cjs

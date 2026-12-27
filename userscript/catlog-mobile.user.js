@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         尾痕 | CatLog Mobile
 // @namespace    https://github.com/G-Raser/cat-chat-rescuer
-// @version      0.1.8
+// @version      0.1.9
 // @description  Lightweight mobile userscript for exporting the current ChatGPT conversation, displayed thinking traces, or raw JSON.
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
@@ -21,6 +21,7 @@
   const pageFetch = globalThis.fetch.bind(globalThis);
   const USER_LABEL_KEY = "catlog-mobile-user-label";
   const ASSISTANT_LABEL_KEY = "catlog-mobile-assistant-label";
+  const MODEL_KEY = "catlog-mobile-export-models";
   const POSITION_KEY = "catlog-mobile-anchor-y";
   const EDGE_GAP = 8;
   const DRAG_THRESHOLD = 5;
@@ -151,12 +152,27 @@
     return rev.reverse();
   }
   function currentPath(conversation) { return pathToNode(conversation, conversation?.current_node); }
+  function messageModelMetadata(message, role) {
+    if (role !== "assistant") return {};
+    const metadata = message.metadata || {};
+    const slug = value => typeof value === "string" ? value.trim().replace(/[\r\n]+/g, " ") || null : null;
+    const modelSlug = slug(metadata.model_slug), resolvedModelSlug = slug(metadata.resolved_model_slug);
+    const defaultModelSlug = slug(metadata.default_model_slug);
+    return { model: resolvedModelSlug || modelSlug, modelSlug, resolvedModelSlug, defaultModelSlug };
+  }
+  function messageModelMarkdown(message) {
+    if (message.role !== "assistant") return "";
+    const lines = [`> model: ${message.model || "unknown"}`];
+    if (message.modelSlug && message.modelSlug !== message.model) lines.push(`> model_slug: ${message.modelSlug}`);
+    if (message.defaultModelSlug && message.defaultModelSlug !== message.model && message.defaultModelSlug !== message.modelSlug) lines.push(`> default_model_slug: ${message.defaultModelSlug}`);
+    return lines.join("\n") + "\n\n";
+  }
   function visibleMessage(nodeId, node) {
     const message = node?.message; if (!message) return null;
     const role = message.author?.role, type = message.content?.content_type || "unknown";
     if (!["user", "assistant"].includes(role) || TYPES.has(type) || message.metadata?.is_visually_hidden_from_conversation) return null;
     const text = textContent(message.content);
-    return text ? { nodeId, role, text, createTime: message.create_time ?? null } : null;
+    return text ? { nodeId, role, text, createTime: message.create_time ?? null, ...messageModelMetadata(message, role) } : null;
   }
   function visibleMessagesForPath(conversation, path) {
     const mapping = conversation?.mapping || {};
@@ -269,21 +285,23 @@
     if (!Number.isFinite(ms)) return null;
     const d = new Date(ms); return Number.isNaN(d.getTime()) ? null : d.toISOString();
   }
-  function conversationMarkdown(d, includeTimestamps = true, labels = { user: "User", assistant: "Assistant" }) {
+  function conversationMarkdown(d, includeTimestamps = true, labels = { user: "User", assistant: "Assistant" }, includeModels = true) {
     let md = `---\ntitle: ${JSON.stringify(d.title)}\nconversation_id: ${JSON.stringify(d.conversationId)}\nsource: "chatgpt_conversation_api"\napi_mode: ${JSON.stringify(d.source?.mode || "unknown")}\nuser_label: ${JSON.stringify(labels.user)}\nassistant_label: ${JSON.stringify(labels.assistant)}\nmessage_count: ${d.messages.length}\nthinking_turn_current_path_count: ${d.contentThinkingTurnsOnCurrentPath.length}\nreasoning_title_current_path_count: ${d.reasoningTitlesOnCurrentPath.length}\ntimestamps_included: ${includeTimestamps}\n---\n\n# ${d.title}\n\n`;
     d.messages.forEach((m, i) => {
       md += `## ${m.role === "user" ? labels.user : labels.assistant}｜${String(i + 1).padStart(4, "0")}\n\n`;
       const ts = includeTimestamps ? timestampIso(m.createTime) : null; if (ts) md += `> time: ${ts}\n\n`;
+      if (includeModels) md += messageModelMarkdown(m);
       md += `${m.text}\n\n`;
     });
     return md;
   }
-  function branchMarkdown(d, branch, includeTimestamps = true, labels = { user: "User", assistant: "Assistant" }) {
+  function branchMarkdown(d, branch, includeTimestamps = true, labels = { user: "User", assistant: "Assistant" }, includeModels = true) {
     const messages = branch?.messages || [];
     let md = `---\ntitle: ${JSON.stringify(d.title)}\nconversation_id: ${JSON.stringify(d.conversationId)}\nsource: "chatgpt_conversation_api"\napi_mode: ${JSON.stringify(d.source?.mode || "unknown")}\nbranch_node: ${JSON.stringify(branch?.id || null)}\nbranch_current: ${Boolean(branch?.current)}\nmessage_count: ${messages.length}\nuser_label: ${JSON.stringify(labels.user)}\nassistant_label: ${JSON.stringify(labels.assistant)}\ntimestamps_included: ${includeTimestamps}\n---\n\n# ${d.title}\n\n`;
     messages.forEach((m, i) => {
       md += `## ${m.role === "user" ? labels.user : labels.assistant}｜${String(i + 1).padStart(4, "0")}\n\n`;
       const ts = includeTimestamps ? timestampIso(m.createTime) : null; if (ts) md += `> time: ${ts}\n\n`;
+      if (includeModels) md += messageModelMarkdown(m);
       md += `${m.text}\n\n`;
     });
     return md;
@@ -491,7 +509,7 @@
     const panel = document.createElement("section");
     panel.id = "catlog-mobile-panel";
     panel.hidden = true;
-    panel.innerHTML = `<div class="catlog-mobile-head"><div class="catlog-mobile-head-main"><div class="catlog-mobile-title">尾痕 | CatLog Mobile</div><div class="catlog-mobile-version">0.1.8 · 当前对话</div></div><div class="catlog-mobile-head-actions"><button id="catlog-mobile-collapse" type="button" title="缩到右边" aria-label="缩到右边">−</button><button id="catlog-mobile-hide" type="button" title="本页隐藏；下次进入会自动显示" aria-label="本页隐藏；下次进入会自动显示">×</button></div></div><div class="catlog-mobile-grid"><button class="wide" id="catlog-mobile-read" type="button">读取当前对话</button><button id="catlog-mobile-chat-md" type="button" disabled>聊天 MD</button><button id="catlog-mobile-thinking-md" type="button" disabled>思考 MD</button><button class="wide" id="catlog-mobile-raw" type="button" disabled>Raw JSON</button></div><div id="catlog-mobile-branch-box" class="catlog-mobile-branch-box" hidden><div><div class="catlog-mobile-branch-title">分支抢救</div><div class="catlog-mobile-branch-note">从完整 mapping 导出官端当前没有展示的聊天支线</div></div><select id="catlog-mobile-branch-select"></select><button id="catlog-mobile-branch-md" type="button" disabled>导出选中分支 MD</button><div id="catlog-mobile-branch-status"></div></div><label class="catlog-mobile-option"><input id="catlog-mobile-timestamps" type="checkbox" checked><span>导出时间戳</span></label><details class="catlog-mobile-labels"><summary>导出称呼</summary><div class="catlog-mobile-label-grid"><label><span>人类名</span><input id="catlog-mobile-user-label" maxlength="40" placeholder="User"></label><label><span>AI名</span><input id="catlog-mobile-assistant-label" maxlength="40" placeholder="Assistant"></label><button id="catlog-mobile-label-reset" type="button">恢复 User / Assistant</button></div></details><div id="catlog-mobile-status">尚未读取</div>`;
+    panel.innerHTML = `<div class="catlog-mobile-head"><div class="catlog-mobile-head-main"><div class="catlog-mobile-title">尾痕 | CatLog Mobile</div><div class="catlog-mobile-version">0.1.9 · 当前对话</div></div><div class="catlog-mobile-head-actions"><button id="catlog-mobile-collapse" type="button" title="缩到右边" aria-label="缩到右边">−</button><button id="catlog-mobile-hide" type="button" title="本页隐藏；下次进入会自动显示" aria-label="本页隐藏；下次进入会自动显示">×</button></div></div><div class="catlog-mobile-grid"><button class="wide" id="catlog-mobile-read" type="button">读取当前对话</button><button id="catlog-mobile-chat-md" type="button" disabled>聊天 MD</button><button id="catlog-mobile-thinking-md" type="button" disabled>思考 MD</button><button class="wide" id="catlog-mobile-raw" type="button" disabled>Raw JSON</button></div><div id="catlog-mobile-branch-box" class="catlog-mobile-branch-box" hidden><div><div class="catlog-mobile-branch-title">分支抢救</div><div class="catlog-mobile-branch-note">从完整 mapping 导出官端当前没有展示的聊天支线</div></div><select id="catlog-mobile-branch-select"></select><button id="catlog-mobile-branch-md" type="button" disabled>导出选中分支 MD</button><div id="catlog-mobile-branch-status"></div></div><label class="catlog-mobile-option"><input id="catlog-mobile-timestamps" type="checkbox" checked><span>导出时间戳</span></label><label class="catlog-mobile-option"><input id="catlog-mobile-models" type="checkbox" checked><span>导出模型型号</span></label><details class="catlog-mobile-labels"><summary>导出称呼</summary><div class="catlog-mobile-label-grid"><label><span>人类名</span><input id="catlog-mobile-user-label" maxlength="40" placeholder="User"></label><label><span>AI名</span><input id="catlog-mobile-assistant-label" maxlength="40" placeholder="Assistant"></label><button id="catlog-mobile-label-reset" type="button">恢复 User / Assistant</button></div></details><div id="catlog-mobile-status">尚未读取</div>`;
     document.documentElement.appendChild(panel);
 
     let anchor = storedAnchor() ?? window.innerHeight * 0.5;
@@ -548,13 +566,16 @@
       localStorage.removeItem(ASSISTANT_LABEL_KEY);
       syncLabels();
     };
-    panel.querySelector("#catlog-mobile-chat-md").onclick = () => data && download(`${base()}.md`, conversationMarkdown(data, panel.querySelector("#catlog-mobile-timestamps").checked, exportLabels()), "text/markdown;charset=utf-8");
+    const modelCheckbox = panel.querySelector("#catlog-mobile-models");
+    modelCheckbox.checked = localStorage.getItem(MODEL_KEY) !== "0";
+    modelCheckbox.onchange = () => localStorage.setItem(MODEL_KEY, modelCheckbox.checked ? "1" : "0");
+    panel.querySelector("#catlog-mobile-chat-md").onclick = () => data && download(`${base()}.md`, conversationMarkdown(data, panel.querySelector("#catlog-mobile-timestamps").checked, exportLabels(), modelCheckbox.checked), "text/markdown;charset=utf-8");
     panel.querySelector("#catlog-mobile-thinking-md").onclick = () => data && download(`${base()}-thinking-current.md`, thinkingMarkdown(data, panel.querySelector("#catlog-mobile-timestamps").checked), "text/markdown;charset=utf-8");
     panel.querySelector("#catlog-mobile-raw").onclick = () => raw && download(`${base()}.raw.json`, JSON.stringify(raw, null, 2), "application/json;charset=utf-8");
     panel.querySelector("#catlog-mobile-branch-md").onclick = () => {
       const branch = selectedBranch(); if (!data || !branch) return;
       const index = Math.max(1, data.branches.findIndex(item => item.id === branch.id) + 1);
-      download(`${base()}-branch-${String(index).padStart(2, "0")}-recovered.md`, branchMarkdown(data, branch, panel.querySelector("#catlog-mobile-timestamps").checked, exportLabels()), "text/markdown;charset=utf-8");
+      download(`${base()}-branch-${String(index).padStart(2, "0")}-recovered.md`, branchMarkdown(data, branch, panel.querySelector("#catlog-mobile-timestamps").checked, exportLabels(), modelCheckbox.checked), "text/markdown;charset=utf-8");
     };
   }
 

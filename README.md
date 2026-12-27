@@ -4,8 +4,8 @@
 
 当前公开版本分为两条发行线：
 
-- **Extension v0.5.6**：Edge / Chrome 桌面扩展，完整 API-first 归档、思考轨迹导出与传统 DOM / 增量抢救。
-- **Mobile userscript v0.1.8**：Firefox Android + Tampermonkey 轻量手机脚本，可直接导出当前对话、当前分支思考轨迹和 Raw JSON；完整会话树可用时也支持隐藏分支恢复。
+- **Extension v0.5.7**：Edge / Chrome 桌面扩展，完整 API-first 归档、思考轨迹导出与传统 DOM / 增量抢救。
+- **Mobile userscript v0.1.9**：Firefox Android + Tampermonkey 轻量手机脚本，可直接导出当前对话、当前分支思考轨迹和 Raw JSON；完整会话树可用时也支持隐藏分支恢复。
 
 桌面扩展采用 **API-first** 架构：优先直接读取当前 ChatGPT 会话可访问的 conversation JSON；旧版 DOM / 增量扫描工具仍保留为救援模式。Mobile userscript 复用同一类 API-first 思路，但刻意保持轻量。
 
@@ -18,6 +18,8 @@
 1. **读取内容**：统一读取一次 conversation JSON。
 2. **思考轨迹**：使用同一份已读取缓存导出 ChatGPT 已展示 / 可恢复的 `thoughts` 内容。
 3. **传统 DOM / 增量抢救工具**：保留旧版滚动捕获、State 和增量扫描能力。
+
+普通聊天和恢复分支的 API-first Markdown 为每条 AI 回复记录模型（优先实际记录的 resolved_model_slug），缺失时标为 unknown；「导出模型型号」默认勾选，可独立关闭并记住偏好；不同的原始/默认模型字段单独保留。旧 DOM 抢救无 API 模型元数据，不推测。
 
 核心原则是：**一次读取，多路导出**。正文、Raw JSON 和思考轨迹不需要分别重新请求同一份对话。
 

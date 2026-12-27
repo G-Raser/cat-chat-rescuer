@@ -1,5 +1,11 @@
 # CatLog Mobile Changelog
 
+## v0.1.9
+
+### Fixed
+
+- Chat and recovered-branch Markdown now retain per-assistant-message model metadata, without inferring a model from the conversation default. A separate default-on checkbox remembers the export preference. Raw JSON and the Firefox absolute-URL fix are unchanged.
+
 ## v0.1.8
 
 ### Fixed

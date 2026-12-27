@@ -28,13 +28,28 @@
     return rev.reverse();
   }
   function currentPath(conversation) { return pathToNode(conversation, conversation?.current_node); }
+  function messageModelMetadata(message, role) {
+    if (role !== "assistant") return {};
+    const metadata = message.metadata || {};
+    const slug = value => typeof value === "string" ? value.trim().replace(/[\r\n]+/g, " ") || null : null;
+    const modelSlug = slug(metadata.model_slug), resolvedModelSlug = slug(metadata.resolved_model_slug);
+    const defaultModelSlug = slug(metadata.default_model_slug);
+    return { model: resolvedModelSlug || modelSlug, modelSlug, resolvedModelSlug, defaultModelSlug };
+  }
+  function messageModelMarkdown(message) {
+    if (message.role !== "assistant") return "";
+    const lines = [`> model: ${message.model || "unknown"}`];
+    if (message.modelSlug && message.modelSlug !== message.model) lines.push(`> model_slug: ${message.modelSlug}`);
+    if (message.defaultModelSlug && message.defaultModelSlug !== message.model && message.defaultModelSlug !== message.modelSlug) lines.push(`> default_model_slug: ${message.defaultModelSlug}`);
+    return lines.join("\n") + "\n\n";
+  }
   function visibleMessage(nodeId, node) {
     const message = node?.message;
     if (!message) return null;
     const role = message.author?.role, type = message.content?.content_type || "unknown";
     if (!["user", "assistant"].includes(role) || TYPES.has(type) || message.metadata?.is_visually_hidden_from_conversation) return null;
     const text = textContent(message.content);
-    return text ? { nodeId, role, text, contentType: type, createTime: message.create_time ?? null } : null;
+    return text ? { nodeId, role, text, contentType: type, createTime: message.create_time ?? null, ...messageModelMetadata(message, role) } : null;
   }
   function visibleMessagesForPath(conversation, path) {
     const mapping = conversation?.mapping || {};
@@ -136,23 +151,25 @@
     return Number.isNaN(d.getTime()) ? null : d.toISOString();
   }
   function conversationMarkdown(data, labels, options = {}) {
-    const includeTimestamps = options.includeTimestamps !== false;
+    const includeTimestamps = options.includeTimestamps !== false, includeModels = options.includeModels !== false;
     let md = `---\ntitle: ${JSON.stringify(data.title)}\nconversation_id: ${JSON.stringify(data.conversationId)}\nsource: "chatgpt_conversation_api"\napi_mode: ${JSON.stringify(data.source?.mode || "unknown")}\nuser_label: ${JSON.stringify(labels.user)}\nassistant_label: ${JSON.stringify(labels.assistant)}\nmessage_count: ${data.messages.length}\nthinking_turn_current_path_count: ${data.contentThinkingTurnsOnCurrentPath.length}\nthinking_turn_tree_count: ${data.contentThinkingTurns.length}\ntimestamps_included: ${includeTimestamps}\n---\n\n# ${data.title}\n\n`;
     data.messages.forEach((m, i) => {
       md += `## ${m.role === "user" ? labels.user : labels.assistant}｜${String(i + 1).padStart(4, "0")}\n\n`;
       const ts = includeTimestamps ? timestampIso(m.createTime) : null;
       if (ts) md += `> time: ${ts}\n\n`;
+      if (includeModels) md += messageModelMarkdown(m);
       md += `${m.text}\n\n`;
     });
     return md;
   }
   function branchMarkdown(data, branch, labels, options = {}) {
-    const includeTimestamps = options.includeTimestamps !== false, messages = branch?.messages || [];
+    const includeTimestamps = options.includeTimestamps !== false, includeModels = options.includeModels !== false, messages = branch?.messages || [];
     let md = `---\ntitle: ${JSON.stringify(data.title)}\nconversation_id: ${JSON.stringify(data.conversationId)}\nsource: "chatgpt_conversation_api"\napi_mode: ${JSON.stringify(data.source?.mode || "unknown")}\nbranch_node: ${JSON.stringify(branch?.id || null)}\nbranch_current: ${Boolean(branch?.current)}\nmessage_count: ${messages.length}\nuser_label: ${JSON.stringify(labels.user)}\nassistant_label: ${JSON.stringify(labels.assistant)}\ntimestamps_included: ${includeTimestamps}\n---\n\n# ${data.title}\n\n`;
     messages.forEach((m, i) => {
       md += `## ${m.role === "user" ? labels.user : labels.assistant}｜${String(i + 1).padStart(4, "0")}\n\n`;
       const ts = includeTimestamps ? timestampIso(m.createTime) : null;
       if (ts) md += `> time: ${ts}\n\n`;
+      if (includeModels) md += messageModelMarkdown(m);
       md += `${m.text}\n\n`;
     });
     return md;

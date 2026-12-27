@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.7
+
+### Fixed
+
+- API-first chat and recovered-branch Markdown preserve model metadata per assistant reply, preferring the recorded resolved model slug and retaining differing raw/default slugs separately. Missing model metadata is marked unknown. A separate, remembered, default-on checkbox controls chat and branch Markdown; timestamps and Raw JSON are unchanged.
+
 ## v0.5.6-checkbox-and-branding
 
 Release-candidate polish and final naming pass before merging the API-first branch to main.
